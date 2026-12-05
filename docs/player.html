@@ -1,0 +1,423 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>Spoken Music Player — Beethoven, Piano Sonata Op. 2 No. 1, Menuetto with Trio</title>
+<style>
+:root { color-scheme: light; }
+* { box-sizing: border-box; }
+body { font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; margin: 0 auto; max-width: 48rem; padding: 1rem 1.1rem 3rem; line-height: 1.5; color: #1a1a1a; background: #ffffff; }
+h1 { font-size: 1.55rem; line-height: 1.25; }
+h2 { font-size: 1.25rem; margin-top: 1.6rem; }
+a { color: #1a56db; }
+a:focus-visible, button:focus-visible, input:focus-visible { outline: 3px solid #005fcc; outline-offset: 2px; }
+.skip-link { position: absolute; left: -999px; top: 0; background: #ffffff; color: #1a56db; padding: .6rem 1rem; z-index: 10; }
+.skip-link:focus { left: 0; }
+button { font: inherit; min-height: 3rem; padding: .55rem 1rem; border-radius: .6rem; border: 2px solid #1a1a1a; background: #ffffff; color: #1a1a1a; cursor: pointer; }
+button[aria-pressed="true"] { background: #1a56db; color: #ffffff; border-color: #1a56db; }
+button:disabled { opacity: .55; cursor: default; }
+.controls { display: flex; flex-wrap: wrap; gap: .5rem; margin: .8rem 0; align-items: stretch; }
+.transport button { font-size: 1.2rem; font-weight: 700; min-height: 3.8rem; padding: .7rem 1.3rem; }
+#btnPlay { min-width: 8.5rem; }
+#nowPlaying { font-size: 1.2rem; font-weight: 700; margin: .6rem 0 .2rem; }
+#posText { margin: .2rem 0 .6rem; }
+#rateText { font-weight: 700; }
+input[type="range"] { width: 100%; min-height: 2.6rem; }
+.track { display: block; width: 100%; text-align: left; margin: .25rem 0; min-height: 2.8rem; }
+.track[aria-current="true"] { background: #1a56db; color: #ffffff; border-color: #1a56db; }
+.note { font-size: .95rem; }
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+#readAlongPanel { border: 3px solid #1a1a1a; border-radius: .6rem; padding: 1rem 1.2rem; background: #ffffff; color: #111111; }
+#readAlongPanel.dark { background: #000000; color: #ffffff; border-color: #ffffff; box-shadow: 0 0 0 2px #1a1a1a; }
+#raTitle { font-size: 1.3em; margin: 0 0 .5rem; }
+#raBody { font-size: 1.5rem; line-height: 1.65; margin: 0; }
+#raBody.size-large { font-size: 1.9rem; }
+#raBody.size-xl { font-size: 2.4rem; }
+#raBody .cur { background: #ffe08a; color: #111111; font-weight: 700; text-decoration: underline; }
+#readAlongPanel.dark #raBody .cur { background: #ffd700; color: #000000; }
+@media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; transition: none !important; } }
+</style>
+</head>
+<body>
+<a class="skip-link" href="#playerControls">Skip to player controls</a>
+<header>
+<h1>Spoken Music Player — Beethoven, Piano Sonata Number 1, Opus 2, Number 1 — Menuetto with Trio</h1>
+<p>This player holds the whole movement as a spoken edition: an introduction, the pickup measure, measures 1 to 48 and 51 to 73, and a closing summary — one recording per section — plus the complete piece as a single recording at the end. (This edition of the score contains no measures 49–50; the notes in the README explain.) Press Play and it plays section by section on its own, or pick any section from the list. You never leave this player: Previous section and Next section move you through the piece, and the words of each section appear in large print in the read-along panel as it plays. The player remembers where you stopped, on this device, so you can come back and resume.</p>
+</header>
+
+<main>
+<section aria-label="Player controls" id="playerControls">
+<h2 class="visually-hidden">Player controls</h2>
+<p id="nowPlaying" tabindex="-1">Nothing playing yet.</p>
+<p id="posText">Choose a section below, or press Play to start at the beginning.</p>
+<audio id="audio" preload="none"></audio>
+<label for="seek">Seek within the current section</label>
+<input type="range" id="seek" min="0" max="100" step="0.1" value="0" aria-describedby="posText">
+<div class="controls transport" role="group" aria-label="Section navigation and playback">
+<button id="btnPrev" type="button">Previous section</button>
+<button id="btnPlay" type="button">Play</button>
+<button id="btnNext" type="button">Next section</button>
+</div>
+<div class="controls" role="group" aria-label="Move within the section">
+<button id="btnBack" type="button">Back 15 seconds</button>
+<button id="btnRestart" type="button">Restart section</button>
+<button id="btnFwd" type="button">Forward 15 seconds</button>
+</div>
+<div class="controls" role="group" aria-label="Playback speed">
+<button id="btnSlower" type="button">Slower</button>
+<button id="btnFaster" type="button">Faster</button>
+</div>
+<p>Speed: <span id="rateText">1×</span> <span class="note">(Slower goes down to half speed, 0.5×; Faster up to 2×.)</span></p>
+<div class="controls" role="group" aria-label="Whole piece and voice control">
+<button id="btnFull" type="button">Play the whole piece</button>
+<button id="btnVoice" type="button" aria-pressed="false">Voice control: off</button>
+<button id="btnResume" type="button" hidden>Resume where I left off</button>
+</div>
+<p class="note" id="voiceNote">Voice control works in Chrome and Edge. Try: “play”, “next section”, “previous section”, “measure 39”, “pickup measure”, “slower”, “faster”, or “where am I”. Everything voice control does can also be done with the buttons above and the list below.</p>
+<p class="note">Keyboard: K plays or pauses, N next section, P previous section, J back 15 seconds, L forward 15 seconds. Tab moves through every control in order; the seek slider uses the arrow keys.</p>
+<div class="visually-hidden" aria-live="polite" id="live"></div>
+</section>
+
+<section aria-labelledby="raHeading">
+<h2 id="raHeading">Read along</h2>
+<div class="controls" role="group" aria-label="Read-along display">
+<button id="btnSizeStd" type="button" aria-pressed="true">Text size: standard</button>
+<button id="btnSizeLarge" type="button" aria-pressed="false">Text size: large</button>
+<button id="btnSizeXL" type="button" aria-pressed="false">Text size: extra large</button>
+<button id="btnContrast" type="button" aria-pressed="false">Light text on dark background: off</button>
+</div>
+<div id="readAlongPanel">
+<h3 id="raTitle">Read along</h3>
+<p id="raBody">The words of the section you are listening to will appear here, in large print, with the current sentence highlighted as it is spoken.</p>
+</div>
+</section>
+
+<section aria-labelledby="listHeading">
+<h2 id="listHeading">Sections of the piece</h2>
+<div id="sectionList"></div>
+<h3>The whole piece</h3>
+<div id="fullList"></div>
+</section>
+</main>
+
+<footer>
+<p class="note">Ludwig van Beethoven, Piano Sonata No. 1 in F minor, Op. 2 No. 1, third movement (Menuetto with Trio) — spoken edition by Accessible Diabetes Technology Consulting. The edition passed verification against the original sheet music at zero errors. The recordings are stored with this player; your place is kept only in this browser, on this device — nothing is tracked or sent anywhere.</p>
+</footer>
+
+<script>
+"use strict";
+const DATA = {"items": [{"file": "00-Header.mp3", "title": "Introduction", "dur": 19.2, "sentences": [{"t": "Menuetto, third movement of Piano Sonata Number 1, Opus 2, Number 1.", "w": 12}, {"t": "by Ludwig van Beethoven.", "w": 4}, {"t": "For piano.", "w": 2}, {"t": "Key: F minor — four flats.", "w": 6}, {"t": "Time signature: three over four.", "w": 5}, {"t": "Tempo marking: Allegretto.", "w": 3}]}, {"file": "Measure-000.mp3", "title": "Pickup measure", "dur": 14.52, "sentences": [{"t": "Pickup measure.", "w": 2}, {"t": "Menuetto.", "w": 1}, {"t": "Piano — soft.", "w": 3}, {"t": "Chord: C four, A flat four — quarter note.", "w": 9}, {"t": "Staccato.", "w": 1}, {"t": "Quarter rest.", "w": 2}], "measure": 0}, {"file": "Measure-001.mp3", "title": "Measure 1", "dur": 22.43, "sentences": [{"t": "Measure 1.", "w": 2}, {"t": "Phrase begins.", "w": 2}, {"t": "Chord: D flat four, B flat four — quarter note.", "w": 10}, {"t": "Chord: B flat three, G four — quarter note.", "w": 9}, {"t": "Phrase ends.", "w": 2}, {"t": "Quarter rest.", "w": 2}, {"t": "Quarter rest.", "w": 2}, {"t": "Quarter rest.", "w": 2}, {"t": "F three, quarter note.", "w": 4}], "measure": 1}, {"file": "Measure-002.mp3", "title": "Measure 2", "dur": 31.48, "sentences": [{"t": "Measure 2.", "w": 2}, {"t": "Phrase begins.", "w": 2}, {"t": "Chord: C four, A flat four — quarter note.", "w": 9}, {"t": "Chord: A flat three, F four — quarter note.", "w": 9}, {"t": "Phrase ends.", "w": 2}, {"t": "Phrase begins.", "w": 2}, {"t": "Chord: C four, F four — quarter note.", "w": 8}, {"t": "Quarter rest.", "w": 2}, {"t": "Quarter rest.", "w": 2}, {"t": "Phrase begins.", "w": 2}, {"t": "Chord: F three, A flat three — quarter note.", "w": 9}], "measure": 2}, {"file": "Measure-003.mp3", "title": "Measure 3", "dur": 38.98, "sentences": [{"t": "Measure 3.", "w": 2}, {"t": "Chord: C four, E natural four — quarter note.", "w": 9}, {"t": "Chord: C four, F four — quarter note.", "w": 8}, {"t": "Chord: C four, G four — quarter note.", "w": 8}, {"t": "Phrase ends.", "w": 2}, {"t": "Chord: G three, B flat three — quarter note.", "w": 9}, {"t": "Chord: F three, A flat three — quarter note.", "w": 9}, {"t": "Chord: E natural three, G three — quarter note.", "w": 9}, {"t": "Phrase ends.", "w": 2}], "measure": 3}, {"file": "Measure-004.mp3", "title": "Measure 4", "dur": 29.88, "sentences": [{"t": "Measure 4.", "w": 2}, {"t": "Phrase begins.", "w": 2}, {"t": "B flat four, quarter note.", "w": 5}, {"t": "A flat four, quarter note.", "w": 5}, {"t": "Phrase ends.", "w": 2}, {"t": "Chord: E flat four, C five — quarter note.", "w": 9}, {"t": "Staccato.", "w": 1}, {"t": "Second voice.", "w": 2}, {"t": "C four, half note.", "w": 4}, {"t": "Chord: F three, A flat three — half note.", "w": 9}, {"t": "Quarter rest.", "w": 2}], "measure": 4}, {"file": "Measure-005.mp3", "title": "Measure 5", "dur": 25.87, "sentences": [{"t": "Measure 5.", "w": 2}, {"t": "Phrase begins.", "w": 2}, {"t": "Chord: F four, D flat five — quarter note.", "w": 9}, {"t": "Chord: D flat four, B flat four — quarter note.", "w": 10}, {"t": "Phrase ends.", "w": 2}, {"t": "Quarter rest.", "w": 2}, {"t": "Quarter rest.", "w": 2}, {"t": "Quarter rest.", "w": 2}, {"t": "Chord: A flat two, A flat three — quarter note.", "w": 10}], "measure": 5}, {"file": "Measure-006.mp3", "title": "Measure 6", "dur": 34.13, "sentences": [{"t": "Measure 6.", "w": 2}, {"t": "Phrase begins.", "w": 2}, {"t": "Chord: E flat four, C five — quarter note.", "w": 9}, {"t": "Chord: C four, A flat four — quarter note.", "w": 9}, {"t": "Phrase ends.", "w": 2}, {"t": "Phrase begins.", "w": 2}, {"t": "Chord: E flat four, A flat four — quarter note.", "w": 10}, {"t": "Quarter rest.", "w": 2}, {"t": "Quarter rest.", "w": 2}, {"t": "Phrase begins.", "w": 2}, {"t": "Chord: A flat three, C four — quarter note.", "w": 9}], "measure": 6}, {"file": "Measure-007.mp3", "title": "Measure 7", "dur": 38.7, "sentences": [{"t": "Measure 7.", "w": 2}, {"t": "Chord: E flat four, G four — quarter note.", "w": 9}, {"t": "Chord: E flat four, A flat four — quarter note.", "w": 10}, {"t": "Chord: E flat four, B flat four — quarter note.", "w": 10}, {"t": "Phrase ends.", "w": 2}, {"t": "Chord: B flat three, D flat four — quarter note.", "w": 10}, {"t": "Chord: A flat three, C four — quarter note.", "w": 9}, {"t": "Chord: G three, B flat three — quarter note.", "w": 9}, {"t": "Phrase ends.", "w": 2}], "measure": 7}, {"file": "Measure-008.mp3", "title": "Measure 8", "dur": 40.49, "sentences": [{"t": "Measure 8.", "w": 2}, {"t": "Phrase begins.", "w": 2}, {"t": "D flat five, quarter note.", "w": 5}, {"t": "C five, quarter note.", "w": 4}, {"t": "Phrase ends.", "w": 2}, {"t": "E flat five, quarter note.", "w": 5}, {"t": "Second voice.", "w": 2}, {"t": "E flat four, half note.", "w": 5}, {"t": "Forte — loud.", "w": 3}, {"t": "Phrase begins.", "w": 2}, {"t": "A flat four, quarter note.", "w": 5}, {"t": "Chord: A flat three, C four — half note.", "w": 9}, {"t": "Forte.", "w": 1}, {"t": "Phrase begins.", "w": 2}, {"t": "Chord: C four, E flat four — quarter note.", "w": 9}], "measure": 8}, {"file": "Measure-009.mp3", "title": "Measure 9", "dur": 46.15, "sentences": [{"t": "Measure 9.", "w": 2}, {"t": "E flat five, quarter note.", "w": 5}, {"t": "E flat five, quarter note.", "w": 5}, {"t": "E flat five, quarter note.", "w": 5}, {"t": "Second voice.", "w": 2}, {"t": "G four, quarter note.", "w": 4}, {"t": "A flat four, quarter note.", "w": 5}, {"t": "B flat four, quarter note.", "w": 5}, {"t": "Phrase ends.", "w": 2}, {"t": "Chord: B flat three, D flat four — quarter note.", "w": 10}, {"t": "Chord: A flat three, C four — quarter note.", "w": 9}, {"t": "Chord: G three, B flat three — quarter note.", "w": 9}, {"t": "Phrase ends.", "w": 2}], "measure": 9}, {"file": "Measure-010.mp3", "title": "Measure 10", "dur": 32.84, "sentences": [{"t": "Measure 10.", "w": 2}, {"t": "E flat five, half note.", "w": 5}, {"t": "Piano.", "w": 1}, {"t": "F five, quarter note.", "w": 4}, {"t": "Second voice.", "w": 2}, {"t": "Phrase begins.", "w": 2}, {"t": "D flat five, quarter note.", "w": 5}, {"t": "C five, quarter note.", "w": 4}, {"t": "Phrase ends.", "w": 2}, {"t": "A flat three, half note.", "w": 5}, {"t": "Piano.", "w": 1}, {"t": "Chord: D flat three, B flat three — quarter note.", "w": 10}], "measure": 10}, {"file": "Measure-011.mp3", "title": "Measure 11", "dur": 28.73, "sentences": [{"t": "Measure 11.", "w": 2}, {"t": "Phrase begins.", "w": 2}, {"t": "A flat four, half note.", "w": 5}, {"t": "Grace note: C five.", "w": 4}, {"t": "Chord: G four, B flat four — quarter note.", "w": 9}, {"t": "Phrase ends.", "w": 2}, {"t": "Chord: E flat three, C four — half note.", "w": 9}, {"t": "Chord: E flat three, D flat four — quarter note.", "w": 10}], "measure": 11}, {"file": "Measure-012.mp3", "title": "Measure 12", "dur": 26.59, "sentences": [{"t": "Measure 12.", "w": 2}, {"t": "A flat four, quarter note.", "w": 5}, {"t": "Quarter rest.", "w": 2}, {"t": "Sforzando — with sudden emphasis.", "w": 5}, {"t": "Phrase begins.", "w": 2}, {"t": "G five, eighth note.", "w": 4}, {"t": "F five, eighth note.", "w": 4}, {"t": "Phrase ends.", "w": 2}, {"t": "Chord: A flat three, C four — quarter note.", "w": 9}, {"t": "Quarter rest.", "w": 2}, {"t": "Quarter rest.", "w": 2}], "measure": 12}, {"file": "Measure-013.mp3", "title": "Measure 13", "dur": 28.65, "sentences": [{"t": "Measure 13.", "w": 2}, {"t": "Phrase begins.", "w": 2}, {"t": "A flat four, half note.", "w": 5}, {"t": "Grace note: C five.", "w": 4}, {"t": "Chord: G four, B flat four — quarter note.", "w": 9}, {"t": "Phrase ends.", "w": 2}, {"t": "Chord: E flat three, C four — half note.", "w": 9}, {"t": "Chord: E flat three, D flat four — quarter note.", "w": 10}], "measure": 13}, {"file": "Measure-014.mp3", "title": "Measure 14", "dur": 16.07, "sentences": [{"t": "Measure 14.", "w": 2}, {"t": "A flat four, quarter note.", "w": 5}, {"t": "Quarter rest.", "w": 2}, {"t": "Chord: A flat three, C four — quarter note.", "w": 9}, {"t": "Quarter rest.", "w": 2}, {"t": "Repeat back to the pickup measure.", "w": 6}], "measure": 14}, {"file": "Measure-015.mp3", "title": "Measure 15", "dur": 39.39, "sentences": [{"t": "Measure 15.", "w": 2}, {"t": "Piano.", "w": 1}, {"t": "Phrase begins.", "w": 2}, {"t": "Chord: C five, E flat five — quarter note.", "w": 9}, {"t": "Chord: D flat five, F flat five — quarter note.", "w": 10}, {"t": "Chord: B flat four, D flat five — quarter note.", "w": 10}, {"t": "Phrase ends.", "w": 2}, {"t": "Quarter rest.", "w": 2}, {"t": "Quarter rest.", "w": 2}, {"t": "Quarter rest.", "w": 2}, {"t": "Phrase begins.", "w": 2}, {"t": "Chord: G three, B flat three — quarter note.", "w": 9}, {"t": "Chord: B flat three, D flat four — quarter note.", "w": 10}, {"t": "Phrase ends.", "w": 2}], "measure": 15}, {"file": "Measure-016.mp3", "title": "Measure 16", "dur": 33.99, "sentences": [{"t": "Measure 16.", "w": 2}, {"t": "Phrase begins.", "w": 2}, {"t": "Chord: C five, E flat five — quarter note.", "w": 9}, {"t": "Chord: A flat four, C five — quarter note.", "w": 9}, {"t": "Phrase ends.", "w": 2}, {"t": "Quarter rest.", "w": 2}, {"t": "Quarter rest.", "w": 2}, {"t": "Phrase begins.", "w": 2}, {"t": "Chord: A flat three, C four — quarter note.", "w": 9}, {"t": "Chord: C four, E flat four — quarter note.", "w": 9}, {"t": "Phrase ends.", "w": 2}], "measure": 16}, {"file": "Measure-017.mp3", "title": "Measure 17", "dur": 32.55, "sentences": [{"t": "Measure 17.", "w": 2}, {"t": "Phrase begins.", "w": 2}, {"t": "Chord: E flat five, G flat five — quarter note.", "w": 10}, {"t": "Chord: C five, E flat five — quarter note.", "w": 9}, {"t": "Phrase ends.", "w": 2}, {"t": "Quarter rest.", "w": 2}, {"t": "Quarter rest.", "w": 2}, {"t": "Phrase begins.", "w": 2}, {"t": "Chord: A natural three, C four — quarter note.", "w": 9}, {"t": "Chord: C four, E flat four — quarter note.", "w": 9}, {"t": "Phrase ends.", "w": 2}], "measure": 17}, {"file": "Measure-018.mp3", "title": "Measure 18", "dur": 34.13, "sentences": [{"t": "Measure 18.", "w": 2}, {"t": "Phrase begins.", "w": 2}, {"t": "Chord: D flat five, F natural five — quarter note.", "w": 10}, {"t": "Chord: B flat four, D flat five — quarter note.", "w": 10}, {"t": "Phrase ends.", "w": 2}, {"t": "Quarter rest.", "w": 2}, {"t": "Quarter rest.", "w": 2}, {"t": "Phrase begins.", "w": 2}, {"t": "Chord: B flat three, D flat four — quarter note.", "w": 10}, {"t": "Chord: D flat four, F four — quarter note.", "w": 9}, {"t": "Phrase ends.", "w": 2}], "measure": 18}, {"file": "Measure-019.mp3", "title": "Measure 19", "dur": 32.86, "sentences": [{"t": "Measure 19.", "w": 2}, {"t": "Piano.", "w": 1}, {"t": "Phrase begins.", "w": 2}, {"t": "Chord: F four, B flat four — half note.", "w": 9}, {"t": "Grace note: D flat five.", "w": 5}, {"t": "Chord: A natural four, C five — quarter note.", "w": 9}, {"t": "Phrase ends.", "w": 2}, {"t": "Piano.", "w": 1}, {"t": "Chord: F three, D flat four — half note.", "w": 9}, {"t": "Chord: F three, E flat four — quarter note.", "w": 9}], "measure": 19}, {"file": "Measure-020.mp3", "title": "Measure 20", "dur": 25.85, "sentences": [{"t": "Measure 20.", "w": 2}, {"t": "B flat four, quarter note.", "w": 5}, {"t": "Quarter rest.", "w": 2}, {"t": "Sforzando.", "w": 1}, {"t": "Phrase begins.", "w": 2}, {"t": "G flat five, eighth note.", "w": 5}, {"t": "F five, eighth note.", "w": 4}, {"t": "Phrase ends.", "w": 2}, {"t": "Chord: B flat three, D flat four — quarter note.", "w": 10}, {"t": "Quarter rest.", "w": 2}, {"t": "Quarter rest.", "w": 2}], "measure": 20}, {"file": "Measure-021.mp3", "title": "Measure 21", "dur": 33.63, "sentences": [{"t": "Measure 21.", "w": 2}, {"t": "Pianissimo — very soft.", "w": 4}, {"t": "Phrase begins.", "w": 2}, {"t": "B flat four, half note.", "w": 5}, {"t": "Grace note: D flat five.", "w": 5}, {"t": "Chord: A natural four, C five — quarter note.", "w": 9}, {"t": "Phrase ends.", "w": 2}, {"t": "Pianissimo.", "w": 1}, {"t": "Chord: F three, D flat four — half note.", "w": 9}, {"t": "Chord: F three, E flat four — quarter note.", "w": 9}], "measure": 21}, {"file": "Measure-022.mp3", "title": "Measure 22", "dur": 31.8, "sentences": [{"t": "Measure 22.", "w": 2}, {"t": "B flat four, quarter note.", "w": 5}, {"t": "Quarter rest.", "w": 2}, {"t": "Phrase begins.", "w": 2}, {"t": "Chord: A natural four, D flat five — eighth note.", "w": 10}, {"t": "C five, eighth note.", "w": 4}, {"t": "Phrase ends.", "w": 2}, {"t": "Chord: B flat three, D flat four — quarter note.", "w": 10}, {"t": "Quarter rest.", "w": 2}, {"t": "Chord: F three, E flat four — quarter note.", "w": 9}], "measure": 22}, {"file": "Measure-023.mp3", "title": "Measure 23", "dur": 32.23, "sentences": [{"t": "Measure 23.", "w": 2}, {"t": "B flat four, quarter note.", "w": 5}, {"t": "Quarter rest.", "w": 2}, {"t": "Phrase begins.", "w": 2}, {"t": "Chord: A natural four, D flat five — eighth note.", "w": 10}, {"t": "C five, eighth note.", "w": 4}, {"t": "Phrase ends.", "w": 2}, {"t": "Chord: B flat three, D flat four — quarter note.", "w": 10}, {"t": "Quarter rest.", "w": 2}, {"t": "Chord: F three, E flat four — quarter note.", "w": 9}], "measure": 23}, {"file": "Measure-024.mp3", "title": "Measure 24", "dur": 35.82, "sentences": [{"t": "Measure 24.", "w": 2}, {"t": "B flat four, quarter note.", "w": 5}, {"t": "Quarter rest.", "w": 2}, {"t": "Fortissimo — very loud.", "w": 4}, {"t": "Phrase begins.", "w": 2}, {"t": "D flat five, eighth note.", "w": 5}, {"t": "C five, eighth note.", "w": 4}, {"t": "Chord: B flat three, D flat four — quarter note.", "w": 10}, {"t": "Quarter rest.", "w": 2}, {"t": "Fortissimo.", "w": 1}, {"t": "Phrase begins.", "w": 2}, {"t": "D flat four, eighth note.", "w": 5}, {"t": "C four, eighth note.", "w": 4}], "measure": 24}, {"file": "Measure-025.mp3", "title": "Measure 25", "dur": 47.51, "sentences": [{"t": "Measure 25.", "w": 2}, {"t": "B flat four, eighth note.", "w": 5}, {"t": "C five, eighth note.", "w": 4}, {"t": "D flat five, eighth note.", "w": 5}, {"t": "C five, eighth note.", "w": 4}, {"t": "B flat four, eighth note.", "w": 5}, {"t": "C five, eighth note.", "w": 4}, {"t": "B flat three, eighth note.", "w": 5}, {"t": "C four, eighth note.", "w": 4}, {"t": "D flat four, eighth note.", "w": 5}, {"t": "C four, eighth note.", "w": 4}, {"t": "B flat three, eighth note.", "w": 5}, {"t": "C four, eighth note.", "w": 4}], "measure": 25}, {"file": "Measure-026.mp3", "title": "Measure 26", "dur": 46.72, "sentences": [{"t": "Measure 26.", "w": 2}, {"t": "B flat four, eighth note.", "w": 5}, {"t": "A flat four, eighth note.", "w": 5}, {"t": "G four, eighth note.", "w": 4}, {"t": "A flat four, eighth note.", "w": 5}, {"t": "G four, eighth note.", "w": 4}, {"t": "F four, eighth note.", "w": 4}, {"t": "B flat three, eighth note.", "w": 5}, {"t": "A flat three, eighth note.", "w": 5}, {"t": "G three, eighth note.", "w": 4}, {"t": "A flat three, eighth note.", "w": 5}, {"t": "G three, eighth note.", "w": 4}, {"t": "F three, eighth note.", "w": 4}], "measure": 26}, {"file": "Measure-027.mp3", "title": "Measure 27", "dur": 51.16, "sentences": [{"t": "Measure 27.", "w": 2}, {"t": "E natural four, eighth note.", "w": 5}, {"t": "F four, eighth note.", "w": 4}, {"t": "G four, eighth note.", "w": 4}, {"t": "F four, eighth note.", "w": 4}, {"t": "A flat four, eighth note.", "w": 5}, {"t": "B natural three, eighth note.", "w": 5}, {"t": "Phrase ends.", "w": 2}, {"t": "E natural three, eighth note.", "w": 5}, {"t": "F three, eighth note.", "w": 4}, {"t": "G three, eighth note.", "w": 4}, {"t": "F three, eighth note.", "w": 4}, {"t": "A flat three, eighth note.", "w": 5}, {"t": "B natural two, eighth note.", "w": 5}, {"t": "Phrase ends.", "w": 2}], "measure": 27}, {"file": "Measure-028.mp3", "title": "Measure 28", "dur": 27.42, "sentences": [{"t": "Measure 28.", "w": 2}, {"t": "C four, quarter note.", "w": 4}, {"t": "Staccato.", "w": 1}, {"t": "Quarter rest.", "w": 2}, {"t": "Quarter rest.", "w": 2}, {"t": "C three, quarter note.", "w": 4}, {"t": "Staccato.", "w": 1}, {"t": "C four, quarter note.", "w": 4}, {"t": "Left hand changes to treble clef.", "w": 6}, {"t": "Forte.", "w": 1}, {"t": "Chord: C four, A flat four — quarter note.", "w": 9}], "measure": 28}, {"file": "Measure-029.mp3", "title": "Measure 29", "dur": 29.19, "sentences": [{"t": "Measure 29.", "w": 2}, {"t": "Quarter rest.", "w": 2}, {"t": "Quarter rest.", "w": 2}, {"t": "Sforzando.", "w": 1}, {"t": "E natural five, quarter note.", "w": 5}, {"t": "Phrase begins.", "w": 2}, {"t": "Chord: D flat four, B flat four — quarter note.", "w": 10}, {"t": "Chord: B flat three, G four — quarter note.", "w": 9}, {"t": "Phrase ends.", "w": 2}, {"t": "Chord: B flat three, G four — quarter note.", "w": 9}], "measure": 29}, {"file": "Measure-030.mp3", "title": "Measure 30", "dur": 44.96, "sentences": [{"t": "Measure 30.", "w": 2}, {"t": "Phrase begins.", "w": 2}, {"t": "F five, quarter note.", "w": 4}, {"t": "A flat five, quarter note.", "w": 5}, {"t": "Phrase ends.", "w": 2}, {"t": "C six, quarter note, trill.", "w": 5}, {"t": "Trill ending: B flat five, C six.", "w": 7}, {"t": "Phrase begins.", "w": 2}, {"t": "Chord: C four, A flat four — quarter note.", "w": 9}, {"t": "Chord: A flat three, F four — quarter note.", "w": 9}, {"t": "Phrase ends.", "w": 2}, {"t": "Left hand changes to bass clef.", "w": 6}, {"t": "Chord: F three, A flat three — quarter note.", "w": 9}], "measure": 30}, {"file": "Measure-031.mp3", "title": "Measure 31", "dur": 44.25, "sentences": [{"t": "Measure 31.", "w": 2}, {"t": "Phrase begins.", "w": 2}, {"t": "D flat six, quarter note.", "w": 5}, {"t": "B flat five, quarter note.", "w": 5}, {"t": "Phrase ends.", "w": 2}, {"t": "B flat five, quarter note, trill.", "w": 6}, {"t": "Trill ending: A flat five, B flat five.", "w": 8}, {"t": "Sforzando.", "w": 1}, {"t": "Phrase begins.", "w": 2}, {"t": "Chord: E natural three, G three — quarter note.", "w": 9}, {"t": "Chord: G three, B flat three — quarter note.", "w": 9}, {"t": "Phrase ends.", "w": 2}, {"t": "Chord: G three, B flat three — quarter note.", "w": 9}], "measure": 31}, {"file": "Measure-032.mp3", "title": "Measure 32", "dur": 46.06, "sentences": [{"t": "Measure 32.", "w": 2}, {"t": "Sforzando.", "w": 1}, {"t": "Phrase begins.", "w": 2}, {"t": "C six, quarter note.", "w": 4}, {"t": "A flat five, quarter note.", "w": 5}, {"t": "Phrase ends.", "w": 2}, {"t": "A flat five, quarter note, trill.", "w": 6}, {"t": "Trill ending: B flat five, C six.", "w": 7}, {"t": "Sforzando.", "w": 1}, {"t": "Phrase begins.", "w": 2}, {"t": "Chord: F three, A flat three — quarter note.", "w": 9}, {"t": "Chord: A flat three, C four — quarter note.", "w": 9}, {"t": "Phrase ends.", "w": 2}, {"t": "Chord: A flat three, C four, F four — quarter note.", "w": 11}], "measure": 32}, {"file": "Measure-033.mp3", "title": "Measure 33", "dur": 43.44, "sentences": [{"t": "Measure 33.", "w": 2}, {"t": "Sforzando.", "w": 1}, {"t": "Phrase begins.", "w": 2}, {"t": "B flat five, quarter note.", "w": 5}, {"t": "G five, quarter note.", "w": 4}, {"t": "Phrase ends.", "w": 2}, {"t": "G five, quarter note, trill.", "w": 5}, {"t": "Trill ending: F five, G five.", "w": 6}, {"t": "Sforzando.", "w": 1}, {"t": "Chord: G three, B flat three, E natural four — quarter note.", "w": 12}, {"t": "Chord: B flat three, D flat four, E four — quarter note.", "w": 12}, {"t": "Chord: B flat three, D flat four, E four — quarter note.", "w": 12}], "measure": 33}, {"file": "Measure-034.mp3", "title": "Measure 34", "dur": 46.06, "sentences": [{"t": "Measure 34.", "w": 2}, {"t": "Phrase begins.", "w": 2}, {"t": "A flat five, quarter note.", "w": 5}, {"t": "F five, quarter note.", "w": 4}, {"t": "Phrase ends.", "w": 2}, {"t": "Sforzando.", "w": 1}, {"t": "F five, quarter note.", "w": 4}, {"t": "Left hand changes to treble clef.", "w": 6}, {"t": "Phrase begins.", "w": 2}, {"t": "F four, quarter note.", "w": 4}, {"t": "A flat four, quarter note.", "w": 5}, {"t": "Phrase ends.", "w": 2}, {"t": "A flat four, quarter note.", "w": 5}, {"t": "Second voice.", "w": 2}, {"t": "Chord: B natural three, D natural four — half note.", "w": 10}, {"t": "Chord: B three, D four — quarter note.", "w": 8}], "measure": 34}, {"file": "Measure-035.mp3", "title": "Measure 35", "dur": 30.91, "sentences": [{"t": "Measure 35.", "w": 2}, {"t": "Piano.", "w": 1}, {"t": "Phrase begins.", "w": 2}, {"t": "F five, half note.", "w": 4}, {"t": "Grace note: A flat five.", "w": 5}, {"t": "Chord: E natural five, G five — quarter note.", "w": 9}, {"t": "Phrase ends.", "w": 2}, {"t": "Piano.", "w": 1}, {"t": "Chord: C four, A flat four — half note.", "w": 9}, {"t": "Chord: C four, B flat four — quarter note.", "w": 9}], "measure": 35}, {"file": "Measure-036.mp3", "title": "Measure 36", "dur": 25.96, "sentences": [{"t": "Measure 36.", "w": 2}, {"t": "F five, quarter note.", "w": 4}, {"t": "Quarter rest.", "w": 2}, {"t": "Pianissimo.", "w": 1}, {"t": "Phrase begins.", "w": 2}, {"t": "E flat five, eighth note.", "w": 5}, {"t": "D flat five, eighth note.", "w": 5}, {"t": "Phrase ends.", "w": 2}, {"t": "Chord: F four, A flat four — quarter note.", "w": 9}, {"t": "Quarter rest.", "w": 2}, {"t": "Quarter rest.", "w": 2}], "measure": 36}, {"file": "Measure-037.mp3", "title": "Measure 37", "dur": 32.6, "sentences": [{"t": "Measure 37.", "w": 2}, {"t": "Phrase begins.", "w": 2}, {"t": "F four, half note.", "w": 4}, {"t": "Grace note: A flat four.", "w": 5}, {"t": "Chord: E natural four, G four — quarter note.", "w": 9}, {"t": "Phrase ends.", "w": 2}, {"t": "Left hand changes to bass clef.", "w": 6}, {"t": "Pianissimo.", "w": 1}, {"t": "Chord: C three, A flat three — half note.", "w": 9}, {"t": "Chord: C three, B flat three — quarter note.", "w": 9}], "measure": 37}, {"file": "Measure-038.mp3", "title": "Measure 38", "dur": 46.32, "sentences": [{"t": "Measure 38.", "w": 2}, {"t": "F four, quarter note.", "w": 4}, {"t": "Quarter rest.", "w": 2}, {"t": "Quarter rest.", "w": 2}, {"t": "Chord: F three, A flat three — quarter note.", "w": 9}, {"t": "Quarter rest.", "w": 2}, {"t": "Quarter rest.", "w": 2}, {"t": "Chord: E natural three, G three, C four — dotted half note.", "w": 12}, {"t": "F three, quarter note.", "w": 4}, {"t": "Quarter rest.", "w": 2}, {"t": "Second voice.", "w": 2}, {"t": "Pianissimo.", "w": 1}, {"t": "Chord: C two, C three — dotted half note.", "w": 9}, {"t": "F two, quarter note.", "w": 4}, {"t": "Quarter rest.", "w": 2}, {"t": "Repeat back to measure 15.", "w": 5}], "measure": 38}, {"file": "Measure-039.mp3", "title": "Measure 39", "dur": 46.19, "sentences": [{"t": "Measure 39.", "w": 2}, {"t": "Trio.", "w": 1}, {"t": "Key change: F major — one flat.", "w": 7}, {"t": "Piano.", "w": 1}, {"t": "C four, quarter note.", "w": 4}, {"t": "Phrase begins.", "w": 2}, {"t": "A four, eighth note.", "w": 4}, {"t": "G four, eighth note.", "w": 4}, {"t": "A four, eighth note.", "w": 4}, {"t": "F four, eighth note.", "w": 4}, {"t": "G four, eighth note.", "w": 4}, {"t": "A four, eighth note.", "w": 4}, {"t": "Quarter rest.", "w": 2}, {"t": "Phrase begins.", "w": 2}, {"t": "F three, quarter note.", "w": 4}, {"t": "A three, quarter note.", "w": 4}, {"t": "C four, quarter note.", "w": 4}], "measure": 39}, {"file": "Measure-040.mp3", "title": "Measure 40", "dur": 34.07, "sentences": [{"t": "Measure 40.", "w": 2}, {"t": "B flat four, eighth note.", "w": 5}, {"t": "A four, eighth note.", "w": 4}, {"t": "B flat four, eighth note.", "w": 5}, {"t": "G four, eighth note.", "w": 4}, {"t": "A four, eighth note.", "w": 4}, {"t": "B flat four, eighth note.", "w": 5}, {"t": "D four, quarter note.", "w": 4}, {"t": "G three, quarter note.", "w": 4}, {"t": "F three, quarter note.", "w": 4}], "measure": 40}, {"file": "Measure-041.mp3", "title": "Measure 41", "dur": 36.58, "sentences": [{"t": "Measure 41.", "w": 2}, {"t": "C five, eighth note.", "w": 4}, {"t": "B natural four, eighth note.", "w": 5}, {"t": "C five, eighth note.", "w": 4}, {"t": "D five, eighth note.", "w": 4}, {"t": "C five, eighth note.", "w": 4}, {"t": "B flat four, eighth note.", "w": 5}, {"t": "E three, quarter note.", "w": 4}, {"t": "G three, quarter note.", "w": 4}, {"t": "C four, quarter note.", "w": 4}], "measure": 41}, {"file": "Measure-042.mp3", "title": "Measure 42", "dur": 35.25, "sentences": [{"t": "Measure 42.", "w": 2}, {"t": "A four, eighth note.", "w": 4}, {"t": "G four, eighth note.", "w": 4}, {"t": "A four, eighth note.", "w": 4}, {"t": "B flat four, eighth note.", "w": 5}, {"t": "A four, eighth note.", "w": 4}, {"t": "F four, eighth note.", "w": 4}, {"t": "Phrase ends.", "w": 2}, {"t": "F three, quarter note.", "w": 4}, {"t": "A three, quarter note.", "w": 4}, {"t": "C four, quarter note.", "w": 4}, {"t": "Phrase ends.", "w": 2}], "measure": 42}, {"file": "Measure-043.mp3", "title": "Measure 43", "dur": 44.5, "sentences": [{"t": "Measure 43.", "w": 2}, {"t": "Phrase begins.", "w": 2}, {"t": "A four, quarter note.", "w": 4}, {"t": "C five, quarter note.", "w": 4}, {"t": "F five, quarter note.", "w": 4}, {"t": "Phrase ends.", "w": 2}, {"t": "Second voice.", "w": 2}, {"t": "A four, dotted half note.", "w": 5}, {"t": "Phrase begins.", "w": 2}, {"t": "A two, eighth note.", "w": 4}, {"t": "G sharp two, eighth note.", "w": 5}, {"t": "A two, eighth note.", "w": 4}, {"t": "F two, eighth note.", "w": 4}, {"t": "G natural two, eighth note.", "w": 5}, {"t": "A two, eighth note.", "w": 4}], "measure": 43}, {"file": "Measure-044.mp3", "title": "Measure 44", "dur": 42.83, "sentences": [{"t": "Measure 44.", "w": 2}, {"t": "Phrase begins.", "w": 2}, {"t": "G four, quarter note.", "w": 4}, {"t": "D five, quarter note.", "w": 4}, {"t": "F five, quarter note.", "w": 4}, {"t": "Phrase ends.", "w": 2}, {"t": "Second voice.", "w": 2}, {"t": "G four, dotted half note.", "w": 5}, {"t": "B flat two, eighth note.", "w": 5}, {"t": "A two, eighth note.", "w": 4}, {"t": "B flat two, eighth note.", "w": 5}, {"t": "G two, eighth note.", "w": 4}, {"t": "A two, eighth note.", "w": 4}, {"t": "B natural two, eighth note.", "w": 5}], "measure": 44}, {"file": "Measure-045.mp3", "title": "Measure 45", "dur": 40.7, "sentences": [{"t": "Measure 45.", "w": 2}, {"t": "Quarter rest.", "w": 2}, {"t": "Phrase begins.", "w": 2}, {"t": "F five, quarter note.", "w": 4}, {"t": "E five, quarter note.", "w": 4}, {"t": "Phrase ends.", "w": 2}, {"t": "Second voice.", "w": 2}, {"t": "G four, dotted half note.", "w": 5}, {"t": "C three, eighth note.", "w": 4}, {"t": "B natural two, eighth note.", "w": 5}, {"t": "C three, eighth note.", "w": 4}, {"t": "A two, eighth note.", "w": 4}, {"t": "B two, eighth note.", "w": 4}, {"t": "C sharp three, eighth note.", "w": 5}], "measure": 45}, {"file": "Measure-046.mp3", "title": "Measure 46", "dur": 45.52, "sentences": [{"t": "Measure 46.", "w": 2}, {"t": "Quarter rest.", "w": 2}, {"t": "Phrase begins.", "w": 2}, {"t": "D five, quarter note.", "w": 4}, {"t": "C natural five, quarter note.", "w": 5}, {"t": "Phrase ends.", "w": 2}, {"t": "Second voice.", "w": 2}, {"t": "F four, half note.", "w": 4}, {"t": "E four, quarter note.", "w": 4}, {"t": "D three, eighth note.", "w": 4}, {"t": "A two, eighth note.", "w": 4}, {"t": "B natural two, eighth note.", "w": 5}, {"t": "G two, eighth note.", "w": 4}, {"t": "C natural three, eighth note.", "w": 5}, {"t": "F sharp two, eighth note.", "w": 5}, {"t": "Phrase ends.", "w": 2}], "measure": 46}, {"file": "Measure-047.mp3", "title": "Measure 47", "dur": 37.6, "sentences": [{"t": "Measure 47.", "w": 2}, {"t": "Eighth rest.", "w": 2}, {"t": "Phrase begins.", "w": 2}, {"t": "G four, eighth note.", "w": 4}, {"t": "E four, eighth note.", "w": 4}, {"t": "C four, eighth note.", "w": 4}, {"t": "F natural four, eighth note.", "w": 5}, {"t": "D four, eighth note.", "w": 4}, {"t": "Phrase ends.", "w": 2}, {"t": "Second voice.", "w": 2}, {"t": "B natural three, quarter note.", "w": 5}, {"t": "G two, half note.", "w": 4}, {"t": "G one, quarter note.", "w": 4}], "measure": 47}, {"file": "Measure-048.mp3", "title": "Measure 48", "dur": 17.21, "sentences": [{"t": "Measure 48.", "w": 2}, {"t": "C four, quarter note.", "w": 4}, {"t": "Quarter rest.", "w": 2}, {"t": "C two, quarter note.", "w": 4}, {"t": "C three, quarter note.", "w": 4}, {"t": "Repeat back to measure 39.", "w": 5}], "measure": 48}, {"file": "Measure-051.mp3", "title": "Measure 51", "dur": 41.2, "sentences": [{"t": "Measure 51.", "w": 2}, {"t": "C four, quarter note.", "w": 4}, {"t": "Phrase begins.", "w": 2}, {"t": "E four, eighth note.", "w": 4}, {"t": "D four, eighth note.", "w": 4}, {"t": "E four, eighth note.", "w": 4}, {"t": "C four, eighth note.", "w": 4}, {"t": "D four, eighth note.", "w": 4}, {"t": "E four, eighth note.", "w": 4}, {"t": "Quarter rest.", "w": 2}, {"t": "C four, dotted half note.", "w": 5}, {"t": "Second voice.", "w": 2}, {"t": "C three, dotted half note.", "w": 5}, {"t": "Tied into the next measure.", "w": 5}], "measure": 51}, {"file": "Measure-052.mp3", "title": "Measure 52", "dur": 27.53, "sentences": [{"t": "Measure 52.", "w": 2}, {"t": "F four, eighth note.", "w": 4}, {"t": "E four, eighth note.", "w": 4}, {"t": "F four, eighth note.", "w": 4}, {"t": "D four, eighth note.", "w": 4}, {"t": "E four, eighth note.", "w": 4}, {"t": "F four, eighth note.", "w": 4}, {"t": "B natural three, dotted half note.", "w": 6}], "measure": 52}, {"file": "Measure-053.mp3", "title": "Measure 53", "dur": 29.91, "sentences": [{"t": "Measure 53.", "w": 2}, {"t": "G four, eighth note.", "w": 4}, {"t": "F sharp four, eighth note.", "w": 5}, {"t": "G four, eighth note.", "w": 4}, {"t": "E four, eighth note.", "w": 4}, {"t": "F natural four, eighth note.", "w": 5}, {"t": "G four, eighth note.", "w": 4}, {"t": "Phrase ends.", "w": 2}, {"t": "B flat three, dotted half note.", "w": 6}], "measure": 53}, {"file": "Measure-054.mp3", "title": "Measure 54", "dur": 31.27, "sentences": [{"t": "Measure 54.", "w": 2}, {"t": "Phrase begins.", "w": 2}, {"t": "A four, eighth note.", "w": 4}, {"t": "F four, eighth note.", "w": 4}, {"t": "A four, eighth note.", "w": 4}, {"t": "C five, eighth note.", "w": 4}, {"t": "F five, eighth note.", "w": 4}, {"t": "A five, eighth note.", "w": 4}, {"t": "Phrase ends.", "w": 2}, {"t": "A three, quarter note.", "w": 4}, {"t": "Quarter rest.", "w": 2}, {"t": "Quarter rest.", "w": 2}], "measure": 54}, {"file": "Measure-055.mp3", "title": "Measure 55", "dur": 35.29, "sentences": [{"t": "Measure 55.", "w": 2}, {"t": "Phrase begins.", "w": 2}, {"t": "Chord: C five, C six — dotted half note.", "w": 9}, {"t": "Left hand changes to treble clef.", "w": 6}, {"t": "Phrase begins.", "w": 2}, {"t": "E four, eighth note.", "w": 4}, {"t": "D four, eighth note.", "w": 4}, {"t": "E four, eighth note.", "w": 4}, {"t": "C four, eighth note.", "w": 4}, {"t": "D four, eighth note.", "w": 4}, {"t": "E four, eighth note.", "w": 4}], "measure": 55}, {"file": "Measure-056.mp3", "title": "Measure 56", "dur": 32.52, "sentences": [{"t": "Measure 56.", "w": 2}, {"t": "Chord: B natural four, B natural five — dotted half note.", "w": 11}, {"t": "Phrase begins.", "w": 2}, {"t": "F four, eighth note.", "w": 4}, {"t": "E four, eighth note.", "w": 4}, {"t": "F four, eighth note.", "w": 4}, {"t": "D four, eighth note.", "w": 4}, {"t": "E four, eighth note.", "w": 4}, {"t": "F four, eighth note.", "w": 4}], "measure": 56}, {"file": "Measure-057.mp3", "title": "Measure 57", "dur": 44.13, "sentences": [{"t": "Measure 57.", "w": 2}, {"t": "Chord: B flat four, B flat five — quarter note.", "w": 10}, {"t": "Phrase ends.", "w": 2}, {"t": "Eighth rest.", "w": 2}, {"t": "Phrase begins.", "w": 2}, {"t": "G four, eighth note.", "w": 4}, {"t": "A four, eighth note.", "w": 4}, {"t": "B flat four, eighth note.", "w": 5}, {"t": "G four, eighth note.", "w": 4}, {"t": "F four, eighth note.", "w": 4}, {"t": "G four, eighth note.", "w": 4}, {"t": "E four, eighth note.", "w": 4}, {"t": "F four, eighth note.", "w": 4}, {"t": "G four, eighth note.", "w": 4}], "measure": 57}, {"file": "Measure-058.mp3", "title": "Measure 58", "dur": 46.73, "sentences": [{"t": "Measure 58.", "w": 2}, {"t": "C five, eighth note.", "w": 4}, {"t": "B flat four, eighth note.", "w": 5}, {"t": "C five, eighth note.", "w": 4}, {"t": "A four, eighth note.", "w": 4}, {"t": "B flat four, eighth note.", "w": 5}, {"t": "C five, eighth note.", "w": 4}, {"t": "Phrase ends.", "w": 2}, {"t": "A four, eighth note.", "w": 4}, {"t": "G four, eighth note.", "w": 4}, {"t": "A four, eighth note.", "w": 4}, {"t": "F four, eighth note.", "w": 4}, {"t": "G four, eighth note.", "w": 4}, {"t": "A four, eighth note.", "w": 4}, {"t": "Phrase ends.", "w": 2}], "measure": 58}, {"file": "Measure-059.mp3", "title": "Measure 59", "dur": 65.16, "sentences": [{"t": "Measure 59.", "w": 2}, {"t": "Quarter rest.", "w": 2}, {"t": "Eighth rest.", "w": 2}, {"t": "Phrase begins.", "w": 2}, {"t": "E five, eighth note.", "w": 4}, {"t": "F five, eighth note.", "w": 4}, {"t": "G five, eighth note.", "w": 4}, {"t": "Phrase ends.", "w": 2}, {"t": "Second voice.", "w": 2}, {"t": "D five, eighth note.", "w": 4}, {"t": "C five, eighth note.", "w": 4}, {"t": "D five, eighth note.", "w": 4}, {"t": "B flat four, eighth note.", "w": 5}, {"t": "C five, eighth note.", "w": 4}, {"t": "D five, eighth note.", "w": 4}, {"t": "Phrase begins.", "w": 2}, {"t": "B flat four, eighth note.", "w": 5}, {"t": "A four, eighth note.", "w": 4}, {"t": "B flat four, eighth note.", "w": 5}, {"t": "G four, eighth note.", "w": 4}, {"t": "A four, eighth note.", "w": 4}, {"t": "B flat four, eighth note.", "w": 5}, {"t": "Phrase ends.", "w": 2}], "measure": 59}, {"file": "Measure-060.mp3", "title": "Measure 60", "dur": 61.15, "sentences": [{"t": "Measure 60.", "w": 2}, {"t": "Phrase begins.", "w": 2}, {"t": "Chord: E five, A five — eighth note.", "w": 8}, {"t": "Crescendo begins.", "w": 2}, {"t": "Chord: D five, G five — eighth note.", "w": 8}, {"t": "Chord: E five, A five — eighth note.", "w": 8}, {"t": "Chord: C five, F five — eighth note.", "w": 8}, {"t": "Chord: D five, G five — eighth note.", "w": 8}, {"t": "Chord: E five, A five — eighth note.", "w": 8}, {"t": "Crescendo ends.", "w": 2}, {"t": "Phrase ends.", "w": 2}, {"t": "Phrase begins.", "w": 2}, {"t": "C five, eighth note.", "w": 4}, {"t": "B flat four, eighth note.", "w": 5}, {"t": "C five, eighth note.", "w": 4}, {"t": "A four, eighth note.", "w": 4}, {"t": "B flat four, eighth note.", "w": 5}, {"t": "C five, eighth note.", "w": 4}, {"t": "Phrase ends.", "w": 2}], "measure": 60}, {"file": "Measure-061.mp3", "title": "Measure 61", "dur": 58.6, "sentences": [{"t": "Measure 61.", "w": 2}, {"t": "Fortissimo.", "w": 1}, {"t": "Phrase begins.", "w": 2}, {"t": "Chord: F five, B flat five — eighth note.", "w": 9}, {"t": "Chord: E five, A five — eighth note.", "w": 8}, {"t": "Chord: D five, G five — eighth note.", "w": 8}, {"t": "Chord: E five, A five — eighth note.", "w": 8}, {"t": "Chord: D five, G five — eighth note.", "w": 8}, {"t": "Chord: C five, F five — eighth note.", "w": 8}, {"t": "Fortissimo.", "w": 1}, {"t": "Phrase begins.", "w": 2}, {"t": "D five, eighth note.", "w": 4}, {"t": "C five, eighth note.", "w": 4}, {"t": "B flat four, eighth note.", "w": 5}, {"t": "C five, eighth note.", "w": 4}, {"t": "B flat four, eighth note.", "w": 5}, {"t": "A four, eighth note.", "w": 4}], "measure": 61}, {"file": "Measure-062.mp3", "title": "Measure 62", "dur": 63.06, "sentences": [{"t": "Measure 62.", "w": 2}, {"t": "Chord: B flat four, E five — eighth note.", "w": 9}, {"t": "Chord: C five, F five — eighth note.", "w": 8}, {"t": "Diminuendo begins.", "w": 2}, {"t": "Chord: B flat four, E five — eighth note.", "w": 9}, {"t": "Chord: A four, D five — eighth note.", "w": 8}, {"t": "Chord: G four, C five — eighth note.", "w": 8}, {"t": "Chord: A four, D five — eighth note.", "w": 8}, {"t": "Diminuendo ends.", "w": 2}, {"t": "Phrase ends.", "w": 2}, {"t": "G four, eighth note.", "w": 4}, {"t": "A four, eighth note.", "w": 4}, {"t": "G four, eighth note.", "w": 4}, {"t": "F four, eighth note.", "w": 4}, {"t": "E four, eighth note.", "w": 4}, {"t": "F four, eighth note.", "w": 4}, {"t": "Phrase ends.", "w": 2}], "measure": 62}, {"file": "Measure-063.mp3", "title": "Measure 63", "dur": 19.32, "sentences": [{"t": "Measure 63.", "w": 2}, {"t": "Piano.", "w": 1}, {"t": "Phrase begins.", "w": 2}, {"t": "Chord: G four, C five — dotted half note.", "w": 9}, {"t": "Left hand changes to bass clef.", "w": 6}, {"t": "Piano.", "w": 1}, {"t": "Phrase begins.", "w": 2}, {"t": "E four, dotted half note.", "w": 5}], "measure": 63}, {"file": "Measure-064.mp3", "title": "Measure 64", "dur": 11.72, "sentences": [{"t": "Measure 64.", "w": 2}, {"t": "Chord: F four, B natural four — dotted half note.", "w": 10}, {"t": "D four, dotted half note.", "w": 5}], "measure": 64}, {"file": "Measure-065.mp3", "title": "Measure 65", "dur": 16.69, "sentences": [{"t": "Measure 65.", "w": 2}, {"t": "Pianissimo.", "w": 1}, {"t": "Chord: E four, B flat four — dotted half note.", "w": 10}, {"t": "Phrase ends.", "w": 2}, {"t": "Pianissimo.", "w": 1}, {"t": "C four, dotted half note.", "w": 5}, {"t": "Phrase ends.", "w": 2}], "measure": 65}, {"file": "Measure-066.mp3", "title": "Measure 66", "dur": 38.69, "sentences": [{"t": "Measure 66.", "w": 2}, {"t": "Piano.", "w": 1}, {"t": "Phrase begins.", "w": 2}, {"t": "A four, eighth note.", "w": 4}, {"t": "G four, eighth note.", "w": 4}, {"t": "A four, eighth note.", "w": 4}, {"t": "F four, eighth note.", "w": 4}, {"t": "G four, eighth note.", "w": 4}, {"t": "A four, eighth note.", "w": 4}, {"t": "Piano.", "w": 1}, {"t": "Phrase begins.", "w": 2}, {"t": "F three, quarter note.", "w": 4}, {"t": "A three, quarter note.", "w": 4}, {"t": "C four, quarter note.", "w": 4}], "measure": 66}, {"file": "Measure-067.mp3", "title": "Measure 67", "dur": 35.19, "sentences": [{"t": "Measure 67.", "w": 2}, {"t": "B flat four, eighth note.", "w": 5}, {"t": "A four, eighth note.", "w": 4}, {"t": "B flat four, eighth note.", "w": 5}, {"t": "G four, eighth note.", "w": 4}, {"t": "A four, eighth note.", "w": 4}, {"t": "B natural four, eighth note.", "w": 5}, {"t": "D four, quarter note.", "w": 4}, {"t": "G three, quarter note.", "w": 4}, {"t": "F three, quarter note.", "w": 4}], "measure": 67}, {"file": "Measure-068.mp3", "title": "Measure 68", "dur": 37.15, "sentences": [{"t": "Measure 68.", "w": 2}, {"t": "C five, eighth note.", "w": 4}, {"t": "B natural four, eighth note.", "w": 5}, {"t": "C five, eighth note.", "w": 4}, {"t": "D five, eighth note.", "w": 4}, {"t": "C five, eighth note.", "w": 4}, {"t": "B flat four, eighth note.", "w": 5}, {"t": "E three, quarter note.", "w": 4}, {"t": "G three, quarter note.", "w": 4}, {"t": "C four, quarter note.", "w": 4}, {"t": "Phrase ends.", "w": 2}], "measure": 68}, {"file": "Measure-069.mp3", "title": "Measure 69", "dur": 34.58, "sentences": [{"t": "Measure 69.", "w": 2}, {"t": "A four, eighth note.", "w": 4}, {"t": "G four, eighth note.", "w": 4}, {"t": "A four, eighth note.", "w": 4}, {"t": "B flat four, eighth note.", "w": 5}, {"t": "A four, eighth note.", "w": 4}, {"t": "F four, eighth note.", "w": 4}, {"t": "Phrase ends.", "w": 2}, {"t": "F three, quarter note.", "w": 4}, {"t": "A three, quarter note.", "w": 4}, {"t": "C four, quarter note.", "w": 4}], "measure": 69}, {"file": "Measure-070.mp3", "title": "Measure 70", "dur": 37.07, "sentences": [{"t": "Measure 70.", "w": 2}, {"t": "Phrase begins.", "w": 2}, {"t": "A four, quarter note.", "w": 4}, {"t": "C five, quarter note.", "w": 4}, {"t": "F five, quarter note.", "w": 4}, {"t": "Phrase begins.", "w": 2}, {"t": "A two, eighth note.", "w": 4}, {"t": "G sharp two, eighth note.", "w": 5}, {"t": "A two, eighth note.", "w": 4}, {"t": "F two, eighth note.", "w": 4}, {"t": "G natural two, eighth note.", "w": 5}, {"t": "A two, eighth note.", "w": 4}], "measure": 70}, {"file": "Measure-071.mp3", "title": "Measure 71", "dur": 35.48, "sentences": [{"t": "Measure 71.", "w": 2}, {"t": "D five, quarter note.", "w": 4}, {"t": "G four, quarter note.", "w": 4}, {"t": "F four, quarter note.", "w": 4}, {"t": "B flat two, eighth note.", "w": 5}, {"t": "A two, eighth note.", "w": 4}, {"t": "B flat two, eighth note.", "w": 5}, {"t": "G two, eighth note.", "w": 4}, {"t": "A two, eighth note.", "w": 4}, {"t": "B natural two, eighth note.", "w": 5}], "measure": 71}, {"file": "Measure-072.mp3", "title": "Measure 72", "dur": 36.8, "sentences": [{"t": "Measure 72.", "w": 2}, {"t": "E four, quarter note.", "w": 4}, {"t": "G four, quarter note.", "w": 4}, {"t": "C five, quarter note.", "w": 4}, {"t": "C three, eighth note.", "w": 4}, {"t": "B natural two, eighth note.", "w": 5}, {"t": "C three, eighth note.", "w": 4}, {"t": "B flat two, eighth note.", "w": 5}, {"t": "A two, eighth note.", "w": 4}, {"t": "G two, eighth note.", "w": 4}, {"t": "Phrase ends.", "w": 2}], "measure": 72}, {"file": "Measure-073.mp3", "title": "Measure 73", "dur": 20.26, "sentences": [{"t": "Measure 73.", "w": 2}, {"t": "F four, quarter note.", "w": 4}, {"t": "Phrase ends.", "w": 2}, {"t": "Quarter rest.", "w": 2}, {"t": "F two, quarter note.", "w": 4}, {"t": "F three, quarter note.", "w": 4}, {"t": "Menuetto da capo — back to the pickup measure; stop at measure 38.", "w": 13}], "measure": 73}, {"file": "99-Closing.mp3", "title": "Closing summary", "dur": 65.13, "sentences": [{"t": "71 measures, plus the pickup measure.", "w": 6}, {"t": "Playing order: the pickup measure and measures 1 to 14, played twice; measures 15 to 38, played twice; measures 39 to 48, played twice; measures 51 to 73, played twice; then the da capo — the pickup measure and measures 1 to 38 once more, with no repeats this time, ending at measure 38.", "w": 54}, {"t": "The da capo is played without its repeats, by the standing convention for a menuetto da capo; the score prints no repeat instruction at the return.", "w": 26}, {"t": "183 measures played in all.", "w": 5}, {"t": "Not carried: the beaming of note groups; the source file’s metronome directive, quarter note equals 168, which the edition does not print — playback metadata, not a printed marking; and the typesetter’s footer and tagline lines at the foot of the printed pages, which are edition furniture, not score content.", "w": 50}]}, {"file": "Full-Piece.mp3", "title": "The whole piece — full recording", "dur": 2674.64, "full": true, "sentences": []}], "sectionSum": 2674.6, "fullDur": 2674.64};
+const ITEMS = DATA.items;
+
+// Map from spoken measure number to ITEMS index. The pickup is
+// measure 0. Measures 49 and 50 do not exist in this edition and
+// are absent from the map, so commands naming them are refused.
+const MEASURE_INDEX = {};
+ITEMS.forEach((it, i) => { if (typeof it.measure === 'number') MEASURE_INDEX[it.measure] = i; });
+
+const audio = document.getElementById('audio');
+const live = document.getElementById('live');
+const nowPlaying = document.getElementById('nowPlaying');
+const posText = document.getElementById('posText');
+const seek = document.getElementById('seek');
+const rateText = document.getElementById('rateText');
+const btnPlay = document.getElementById('btnPlay');
+const btnVoice = document.getElementById('btnVoice');
+const btnResume = document.getElementById('btnResume');
+const raTitle = document.getElementById('raTitle');
+const raBody = document.getElementById('raBody');
+const raPanel = document.getElementById('readAlongPanel');
+const RATES = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2];
+const LS_KEY = 'beethovenMenuettoPlayerV1';
+let cur = -1;              // index into ITEMS, -1 = nothing loaded
+let rateIdx = 2;           // 1x
+let voiceOn = false;
+let recog = null;
+let curSentence = -1;      // highlighted sentence within rendered read-along
+let raSection = -2;        // section whose sentences are currently rendered
+
+// Start offset of each section inside the full recording (concatenation).
+const OFFSETS = [];
+const FULL_SCALE = DATA.sectionSum > 0 ? DATA.fullDur / DATA.sectionSum : 1;
+(function () { let acc = 0; for (let i = 0; i < ITEMS.length - 1; i++) { OFFSETS.push(acc); acc += ITEMS[i].dur * FULL_SCALE; } })();
+
+function item() { return cur >= 0 ? ITEMS[cur] : null; }
+function isFull() { const it = item(); return !!(it && it.full); }
+function announce(msg) { live.textContent = ''; setTimeout(() => { live.textContent = msg; }, 40); }
+function speak(msg) {
+  if (!voiceOn || !('speechSynthesis' in window)) return;
+  window.speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(msg);
+  u.rate = 1.05;
+  window.speechSynthesis.speak(u);
+}
+function fmt(sec) {
+  if (!isFinite(sec) || sec == null) return '0:00';
+  sec = Math.max(0, Math.round(sec));
+  return Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0');
+}
+function savePos() {
+  try {
+    localStorage.setItem(LS_KEY, JSON.stringify({ idx: cur, time: audio.currentTime || 0, rate: RATES[rateIdx] }));
+  } catch (e) {}
+}
+function markCurrent() {
+  document.querySelectorAll('.track').forEach(b => b.removeAttribute('aria-current'));
+  if (cur >= 0) {
+    const el = document.querySelector('.track[data-idx="' + cur + '"]');
+    if (el) el.setAttribute('aria-current', 'true');
+  }
+}
+function renderReadAlong(sectionIdx, heading) {
+  raSection = sectionIdx;
+  curSentence = -1;
+  const sec = ITEMS[sectionIdx];
+  raTitle.textContent = heading || sec.title;
+  raBody.innerHTML = '';
+  sec.sentences.forEach((s, i) => {
+    const span = document.createElement('span');
+    span.className = 'ra-sent';
+    span.dataset.i = i;
+    span.textContent = s.t + ' ';
+    raBody.appendChild(span);
+  });
+}
+function highlightSentence(frac) {
+  // frac: 0..1 progress through the section whose sentences are rendered.
+  const sec = ITEMS[raSection];
+  if (!sec || !sec.sentences.length) return;
+  const totalWords = sec.sentences.reduce((a, s) => a + s.w, 0);
+  let target = sec.sentences.length - 1, acc = 0;
+  for (let i = 0; i < sec.sentences.length; i++) {
+    acc += sec.sentences[i].w / totalWords;
+    if (frac < acc) { target = i; break; }
+  }
+  if (target === curSentence) return;
+  curSentence = target;
+  raBody.querySelectorAll('.cur').forEach(el => el.classList.remove('cur'));
+  const el = raBody.querySelector('.ra-sent[data-i="' + target + '"]');
+  if (el) {
+    el.classList.add('cur');
+    const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    el.scrollIntoView({ block: 'nearest', behavior: reduce ? 'auto' : 'smooth' });
+  }
+}
+function updateReadAlong() {
+  if (cur < 0 || !audio.duration) return;
+  if (isFull()) {
+    const t = audio.currentTime;
+    let s = ITEMS.length - 2;
+    for (let i = 0; i < OFFSETS.length; i++) {
+      if (t >= OFFSETS[i] && (i === OFFSETS.length - 1 || t < OFFSETS[i + 1])) { s = i; break; }
+    }
+    if (s !== raSection) renderReadAlong(s, 'The whole piece — now in: ' + ITEMS[s].title);
+    const within = (t - OFFSETS[s]) / (ITEMS[s].dur * FULL_SCALE);
+    highlightSentence(Math.max(0, Math.min(1, within)));
+  } else {
+    highlightSentence(audio.currentTime / audio.duration);
+  }
+}
+function load(i, autoplay, startAt) {
+  if (i < 0 || i >= ITEMS.length) return;
+  cur = i;
+  const it = item();
+  audio.src = 'audio/' + it.file;
+  audio.playbackRate = RATES[rateIdx];
+  markCurrent();
+  nowPlaying.textContent = it.title + ' (' + fmt(it.dur) + ')';
+  document.title = it.title + ' — Spoken Music Player';
+  announce('Now playing: ' + it.title + '. Section ' + (i + 1) + ' of ' + ITEMS.length + '.');
+  if (it.full) renderReadAlong(0, 'The whole piece — now in: ' + ITEMS[0].title);
+  else renderReadAlong(i);
+  const onMeta = () => {
+    if (startAt) audio.currentTime = startAt;
+    audio.removeEventListener('loadedmetadata', onMeta);
+  };
+  audio.addEventListener('loadedmetadata', onMeta);
+  if (autoplay) { audio.play().catch(() => {}); btnPlay.textContent = 'Pause'; }
+  savePos();
+}
+function step(dir) {
+  if (cur < 0) { load(dir > 0 ? 0 : ITEMS.length - 1, true); return true; }
+  const n = cur + dir;
+  if (n < 0) { announce('That is the start of the piece.'); return false; }
+  if (n >= ITEMS.length) { announce('That is the end of the piece.'); return false; }
+  load(n, true);
+  speak(item().title);
+  return true;
+}
+btnPlay.addEventListener('click', () => {
+  if (cur < 0) { load(0, true); btnPlay.textContent = 'Pause'; return; }
+  if (audio.paused) { audio.play().catch(() => {}); btnPlay.textContent = 'Pause'; }
+  else { audio.pause(); btnPlay.textContent = 'Play'; }
+});
+document.getElementById('btnNext').addEventListener('click', () => { step(1); });
+document.getElementById('btnPrev').addEventListener('click', () => { step(-1); });
+document.getElementById('btnBack').addEventListener('click', () => { audio.currentTime = Math.max(0, audio.currentTime - 15); });
+document.getElementById('btnFwd').addEventListener('click', () => { audio.currentTime = Math.min(audio.duration || 0, audio.currentTime + 15); });
+document.getElementById('btnRestart').addEventListener('click', () => { if (cur >= 0) { audio.currentTime = 0; audio.play().catch(() => {}); } });
+document.getElementById('btnFull').addEventListener('click', () => { load(ITEMS.length - 1, true); speak('The whole piece.'); });
+function setRate(i) {
+  rateIdx = Math.max(0, Math.min(RATES.length - 1, i));
+  audio.playbackRate = RATES[rateIdx];
+  rateText.textContent = RATES[rateIdx] + '×';
+  announce('Speed ' + RATES[rateIdx] + ' times');
+  savePos();
+}
+document.getElementById('btnSlower').addEventListener('click', () => setRate(rateIdx - 1));
+document.getElementById('btnFaster').addEventListener('click', () => setRate(rateIdx + 1));
+audio.addEventListener('timeupdate', () => {
+  if (cur < 0) return;
+  if (document.activeElement !== seek && audio.duration) {
+    seek.value = (audio.currentTime / audio.duration) * 100;
+  }
+  posText.textContent = fmt(audio.currentTime) + ' of ' + fmt(audio.duration) + ' — ' + item().title + ' (section ' + (cur + 1) + ' of ' + ITEMS.length + ')';
+  updateReadAlong();
+  if (Math.floor(audio.currentTime) % 5 === 0) savePos();
+});
+seek.addEventListener('input', () => {
+  if (audio.duration) audio.currentTime = (seek.value / 100) * audio.duration;
+});
+audio.addEventListener('ended', () => {
+  if (cur >= 0 && cur < ITEMS.length - 1) { load(cur + 1, true); }
+  else { btnPlay.textContent = 'Play'; announce('End of the piece.'); speak('End of the piece.'); }
+});
+audio.addEventListener('pause', () => { btnPlay.textContent = 'Play'; savePos(); });
+audio.addEventListener('play', () => { btnPlay.textContent = 'Pause'; });
+
+// Section list — one button per section, plus the full recording at the end.
+function buildList(containerId, indexes) {
+  const wrap = document.getElementById(containerId);
+  indexes.forEach(i => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'track';
+    b.dataset.idx = i;
+    b.textContent = ITEMS[i].title + ' (' + fmt(ITEMS[i].dur) + ')';
+    b.addEventListener('click', () => { load(i, true); });
+    wrap.appendChild(b);
+  });
+}
+buildList('sectionList', ITEMS.map((_, i) => i).filter(i => !ITEMS[i].full));
+buildList('fullList', [ITEMS.length - 1]);
+
+// Read-along display controls.
+const sizeBtns = { std: document.getElementById('btnSizeStd'), large: document.getElementById('btnSizeLarge'), xl: document.getElementById('btnSizeXL') };
+function setSize(name) {
+  raBody.classList.remove('size-large', 'size-xl');
+  if (name !== 'std') raBody.classList.add('size-' + name);
+  Object.keys(sizeBtns).forEach(k => {
+    sizeBtns[k].setAttribute('aria-pressed', k === name ? 'true' : 'false');
+    sizeBtns[k].textContent = 'Text size: ' + (k === 'std' ? 'standard' : k === 'large' ? 'large' : 'extra large') + (k === name ? ' (on)' : '');
+  });
+  announce('Read-along text size: ' + (name === 'std' ? 'standard' : name === 'large' ? 'large' : 'extra large') + '.');
+}
+sizeBtns.std.addEventListener('click', () => setSize('std'));
+sizeBtns.large.addEventListener('click', () => setSize('large'));
+sizeBtns.xl.addEventListener('click', () => setSize('xl'));
+const btnContrast = document.getElementById('btnContrast');
+btnContrast.addEventListener('click', () => {
+  const dark = raPanel.classList.toggle('dark');
+  btnContrast.setAttribute('aria-pressed', dark ? 'true' : 'false');
+  btnContrast.textContent = 'Light text on dark background: ' + (dark ? 'on' : 'off');
+  announce('Read-along panel: ' + (dark ? 'light text on dark background.' : 'dark text on light background.'));
+});
+
+// Resume.
+try {
+  const saved = JSON.parse(localStorage.getItem(LS_KEY) || 'null');
+  if (saved && ITEMS[saved.idx]) {
+    btnResume.hidden = false;
+    btnResume.textContent = 'Resume: ' + ITEMS[saved.idx].title + (saved.time ? ', at ' + fmt(saved.time) : '');
+    btnResume.addEventListener('click', () => {
+      const ri = RATES.indexOf(saved.rate); if (ri >= 0) setRate(ri);
+      load(saved.idx, true, saved.time || 0);
+      btnResume.hidden = true;
+    });
+  }
+} catch (e) {}
+
+// Voice control.
+const NUMWORDS = { zero: 0, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15, sixteen: 16, seventeen: 17, eighteen: 18, nineteen: 19, twenty: 20, thirty: 30, forty: 40, fifty: 50, sixty: 60, seventy: 70 };
+function parseNum(w) { w = w.replace(/-/g, ' '); if (/^\d+$/.test(w)) return parseInt(w, 10); const parts = w.split(/\s+/); if (parts.length === 2 && NUMWORDS[parts[0]] && NUMWORDS[parts[1]]) return NUMWORDS[parts[0]] + NUMWORDS[parts[1]]; return (w in NUMWORDS) ? NUMWORDS[w] : null; }
+function handleCommand(raw) {
+  const cmd = raw.toLowerCase().trim();
+  let m;
+  if ((m = cmd.match(/measure\s+(\d+|[a-z]+(?:[\s-]+[a-z]+)?)/))) {
+    const n = parseNum(m[1]);
+    if (n !== null && MEASURE_INDEX.hasOwnProperty(n)) { load(MEASURE_INDEX[n], true); speak(ITEMS[MEASURE_INDEX[n]].title); }
+    else speak('I could not find that measure.');
+    return;
+  }
+  if (/\b(pickup|pick-up)\b/.test(cmd)) { load(MEASURE_INDEX[0], true); speak('Pickup measure.'); return; }
+  if (/\b(introduction|intro|header)\b/.test(cmd)) { load(0, true); speak('Introduction.'); return; }
+  if (/\btrio\b/.test(cmd)) { load(MEASURE_INDEX[39], true); speak('Measure 39 — the Trio.'); return; }
+  if (/\bclosing\b/.test(cmd)) { load(ITEMS.length - 2, true); speak('Closing summary.'); return; }
+  if (/\b(whole piece|full piece|entire piece)\b/.test(cmd)) { load(ITEMS.length - 1, true); speak('The whole piece.'); return; }
+  if (/\bnext\b/.test(cmd)) { if (!step(1)) speak('That is the end of the piece.'); return; }
+  if (/\b(previous|last section|prev)\b/.test(cmd)) { if (!step(-1)) speak('That is the start of the piece.'); return; }
+  if (/\b(back|rewind)\b/.test(cmd)) { audio.currentTime = Math.max(0, audio.currentTime - 15); speak('Back 15 seconds.'); return; }
+  if (/\b(forward|skip ahead)\b/.test(cmd)) { audio.currentTime = Math.min(audio.duration || 0, audio.currentTime + 15); speak('Forward 15 seconds.'); return; }
+  if (/\bfaster\b/.test(cmd)) { setRate(rateIdx + 1); speak('Speed ' + RATES[rateIdx] + ' times.'); return; }
+  if (/\bslower\b/.test(cmd)) { setRate(rateIdx - 1); speak('Speed ' + RATES[rateIdx] + ' times.'); return; }
+  if (/\b(where am i|what'?s playing|what is playing)\b/.test(cmd)) { speak(cur >= 0 ? ('You are listening to ' + item().title + ', at ' + fmt(audio.currentTime) + ' of ' + fmt(audio.duration) + '.') : 'Nothing is playing yet.'); return; }
+  if (/\b(restart|start over)\b/.test(cmd)) { audio.currentTime = 0; audio.play().catch(() => {}); return; }
+  if (/\b(pause|stop)\b/.test(cmd)) { audio.pause(); return; }
+  if (/\b(play|resume|start)\b/.test(cmd)) { if (cur < 0) load(0, true); else audio.play().catch(() => {}); return; }
+}
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+if (!SR) {
+  btnVoice.disabled = true;
+  btnVoice.textContent = 'Voice control not available in this browser';
+  document.getElementById('voiceNote').textContent = 'Voice control needs Chrome or Edge — this browser does not offer it. Every control still works with the buttons and the list below.';
+} else {
+  btnVoice.addEventListener('click', () => {
+    if (voiceOn) {
+      voiceOn = false;
+      btnVoice.setAttribute('aria-pressed', 'false');
+      btnVoice.textContent = 'Voice control: off';
+      if (recog) recog.stop();
+      if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+      announce('Voice control off.');
+      return;
+    }
+    voiceOn = true;
+    btnVoice.setAttribute('aria-pressed', 'true');
+    btnVoice.textContent = 'Voice control: on';
+    recog = new SR();
+    recog.continuous = true;
+    recog.interimResults = false;
+    recog.lang = 'en-US';
+    recog.onresult = (ev) => {
+      const last = ev.results[ev.results.length - 1];
+      if (last && last.isFinal) handleCommand(last[0].transcript);
+    };
+    recog.onend = () => { if (voiceOn) { try { recog.start(); } catch (e) {} } };
+    recog.onerror = (ev) => {
+      if (ev.error === 'not-allowed' || ev.error === 'service-not-allowed') {
+        voiceOn = false;
+        btnVoice.setAttribute('aria-pressed', 'false');
+        btnVoice.textContent = 'Voice control: off';
+        announce('The microphone is blocked, so voice control turned off. The buttons still work.');
+      }
+    };
+    try { recog.start(); } catch (e) {}
+    announce('Voice control on. Say a command, like: measure 39.');
+    speak('Voice control on.');
+  });
+}
+document.addEventListener('keydown', (e) => {
+  const tag = (e.target && e.target.tagName) || '';
+  if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || e.target.isContentEditable) return;
+  const k = e.key.toLowerCase();
+  if (k === 'k') { e.preventDefault(); btnPlay.click(); }
+  else if (k === 'n') { e.preventDefault(); step(1); }
+  else if (k === 'p') { e.preventDefault(); step(-1); }
+  else if (k === 'j') { e.preventDefault(); audio.currentTime = Math.max(0, audio.currentTime - 15); }
+  else if (k === 'l') { e.preventDefault(); audio.currentTime = Math.min(audio.duration || 0, audio.currentTime + 15); }
+});
+</script>
+</body>
+</html>
